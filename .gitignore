@@ -1,0 +1,14 @@
+/node_modules/
+/deploy/
+/reports/
+/素材/
+/官网*.svg
+/.poster-link-work/
+/assets/268b2.png
+/assets/c139d.png
+/assets/daa1a.jpg
+/.vercel/
+.env
+.env.*
+*.log
+.DS_Store

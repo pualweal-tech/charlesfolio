@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="description" content="张竣豪 Charles，常驻上海的 UI/UX 设计师。精选数字产品、品牌视觉与海报设计作品。">
+<meta name="theme-color" content="#ffffff">
+<title>Charles 张竣豪 · UI/UX 设计作品集</title>
+<link rel="icon" type="image/svg+xml" href="./assets/favicon.svg">
+<script>
+if (!location.hash && !new URLSearchParams(location.search).has('project')) {
+  document.documentElement.classList.add('play-home-intro');
+}
+</script>
+<link rel="stylesheet" href="./styles.css">
+<script defer src="./content.js"></script><script defer src="./app.js"></script>
+</head>
+<body>
+<a class="skip-link" href="#page-content">跳至主要内容</a>
+<header class="site-header"><div class="header-inner">
+<a class="logo" id="home-logo" href="./">Charles</a>
+<button id="menu-toggle" class="menu-toggle" type="button" aria-controls="site-nav" aria-expanded="false" aria-label="打开导航菜单"><span></span><span></span></button>
+<nav id="site-nav" aria-label="主导航"><a href="#about">关于我</a><a href="#projects" aria-current="location">作品项目</a><a href="#contact">联系方式</a></nav>
+</div></header>
+<main id="page-content" tabindex="-1">
+<div id="home-view" class="page-shell">
+<section class="hero" aria-labelledby="hero-title"><div class="hero-inner">
+<h1 id="hero-title"><span class="hero-line">你好，我是 张竣豪。</span>
+<span class="hero-line">一名常驻上海的</span>
+<span class="hero-line">UI/UX 设计师</span></h1>
+<div class="hero-action"><a class="contact-button" href="#contact">与我联系</a></div>
+</div></section>
+<section id="about" class="about" aria-labelledby="about-title">
+<h2 id="about-title">关于我</h2>
+<div class="about-copy"><p>你好，我是张竣豪（Charles），一名 UI/UX 设计师。主要致力于通过Vibe Coding工作流重构软件开发范式，通过产品需求分析、市场调研。辅助视觉设计高效完成前端概念测试。</p><p>作为视觉设计师更注重用户的视觉与交互体验，智能体辅助结合小红书、站酷Pinterest、Behance等搜集素材。运用Midjourney、image2+photoshop、illustator高效创作程序所需素材。</p></div>
+</section>
+<section id="projects" class="projects" aria-labelledby="projects-title"><h2 class="section-label" id="projects-title"><span class="section-label-text">精选项目 / PROJECTS</span></h2><div id="projects-list"></div></section>
+<section id="contact" class="contact" aria-labelledby="contact-title"><div class="contact-main"><p class="eyebrow">保持联络 / GET IN TOUCH</p><h2 id="contact-title">期待与你共同打造<br>精彩的设计体验。</h2><div class="contact-links">
+  <a id="contact-email" href="mailto:1096750646@qq.com">邮箱：1096750646@qq.com</a>
+  <span class="divider" aria-hidden="true">/</span>
+  <span class="contact-method">微信:13310603515</span>
+  <span class="divider" aria-hidden="true">/</span>
+  <span class="contact-method">电话:13310603515</span>
+  <span class="divider" aria-hidden="true">/</span>
+</div></div><p class="copyright">© 2026 Charles. 保留所有权利。</p></section>
+</div>
+<div id="detail-view" class="page-shell" hidden><button id="back-to-projects" class="back-link" type="button">返回作品</button><div id="detail-content"></div></div>
+</main>
+<p id="route-status" class="sr-only" role="status" aria-live="polite"></p>
+
+<noscript><div class="no-script">请启用 JavaScript 查看项目交互。</div></noscript>
+</body></html>
