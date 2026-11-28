@@ -1,8 +1,8 @@
 window.PORTFOLIO = {
   "email": "1096750646@qq.com",
   "about": [
-    "你好，我是张竣豪（Charles），一名 UI/UX 设计师。主要致力于通过Vibe Coding工作流重构软件开发范式，通过产品需求分析、市场调研。辅助视觉设计高效完成前端概念测试。",
-    "作为视觉设计师更注重用户的视觉与交互体验，智能体辅助结合小红书、站酷Pinterest、Behance等搜集素材。运用Midjourney、image2+photoshop、illustator高效创作程序所需素材。"
+    "视觉传达专业背景，专注于数字产品设计、UI/UX 与人机交互。具备从需求分析、信息架构、视觉设计到交互原型及前端实现的综合实践能力。",
+    "擅长 Figma、Photoshop、Illustrator，并通过 React、TypeScript 与 AI 辅助开发工具，将设计方案转化为可交互的产品原型。目前重点关注人工智能应用、用户体验及数字产品创新。"
   ],
   "projects": [
     {
