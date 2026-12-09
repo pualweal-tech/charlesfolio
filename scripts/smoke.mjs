@@ -70,7 +70,7 @@ await check('Seven projects point to the requested destinations', () => {
  const expected = [
   "https://pualweal-tech.github.io/-/",
   "https://axon-rho-smoky.vercel.app/",
-  "https://homi-smart-home.vercel.app/",
+  "/homi/",
   "https://memory-sigma-nine.vercel.app/",
   "https://charles-portfolio-pied.vercel.app/#poster",
   "https://charles-portfolio-pied.vercel.app/#poster",

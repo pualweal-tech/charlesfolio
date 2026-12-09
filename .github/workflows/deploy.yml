@@ -22,6 +22,14 @@ jobs:
       - name: Download repository
         uses: actions/checkout@v4
 
+      - name: Version portfolio scripts
+        run: |
+          for script in content app; do
+            version=$(sha256sum "$script.js" | cut -c1-16)
+            sed -i "s/__${script}_version__/$version/g" index.html
+            grep -Fq "src=\"./$script.js?v=$version\"" index.html
+          done
+
       - name: Configure SSH
         env:
           DEPLOY_KEY: ${{ secrets.SSH_PRIVATE_KEY }}
@@ -39,7 +47,7 @@ jobs:
           SSH_HOST: ${{ secrets.SSH_HOST }}
           SSH_USER: ${{ secrets.SSH_USER }}
         run: |
-          rsync -avz \
+          rsync -avz --delay-updates \
             -e "ssh -i $HOME/.ssh/id_ed25519 -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes" \
             --include='/assets/***' \
             --include='/index.html' \
