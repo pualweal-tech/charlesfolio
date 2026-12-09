@@ -55,7 +55,7 @@ window.PORTFOLIO = {
       "crop": null,
       "missing": false,
       "referenceNode": "1175:188",
-      "externalUrl": "https://memory-sigma-nine.vercel.app/"
+      "externalUrl": "/memoir/"
     },
     {
       "id": "space",
