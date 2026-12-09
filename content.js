@@ -29,7 +29,7 @@ window.PORTFOLIO = {
       "crop": null,
       "missing": false,
       "referenceNode": "1175:140",
-      "externalUrl": "https://axon-rho-smoky.vercel.app/"
+      "externalUrl": "/axon/"
     },
     {
       "id": "homi",
