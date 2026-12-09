@@ -16,7 +16,7 @@ window.PORTFOLIO = {
       "crop": null,
       "missing": false,
       "referenceNode": "1175:116",
-      "externalUrl": "https://pualweal-tech.github.io/-/"
+      "externalUrl": "/yujian/"
     },
     {
       "id": "axon",
