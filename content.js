@@ -42,7 +42,7 @@ window.PORTFOLIO = {
       "crop": null,
       "missing": false,
       "referenceNode": "1175:164",
-      "externalUrl": "https://homi-smart-home.vercel.app/"
+      "externalUrl": "/homi/"
     },
     {
       "id": "memoir",
