@@ -1,0 +1,251 @@
+name: Deploy Yujian Subproject
+
+on:
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: "Operation mode"
+        required: true
+        type: choice
+        default: inspect
+        options:
+          - inspect
+          - deploy
+          - verify
+      yujian_ref:
+        description: "Commit or branch of pualweal-tech/- to deploy"
+        required: true
+        type: string
+        default: ccb12698875d6de88e9bf7ea73c5739998c8e808
+      deploy_scope:
+        description: "Which files from docs/ to upload"
+        required: true
+        type: choice
+        default: active
+        options:
+          - active
+          - full-docs
+
+permissions:
+  contents: read
+
+concurrency:
+  group: charlesfolio-deployment
+  cancel-in-progress: false
+
+jobs:
+  yujian:
+    runs-on: ubuntu-latest
+    env:
+      SSH_HOST: ${{ secrets.SSH_HOST }}
+      SSH_USER: ${{ secrets.SSH_USER }}
+      DEPLOY_KEY: ${{ secrets.SSH_PRIVATE_KEY }}
+      KNOWN_HOSTS: ${{ secrets.SSH_KNOWN_HOSTS }}
+      YUJIAN_REF: ${{ inputs.yujian_ref }}
+      MODE: ${{ inputs.mode }}
+      DEPLOY_SCOPE: ${{ inputs.deploy_scope }}
+
+    steps:
+      - name: Configure SSH
+        run: |
+          mkdir -p ~/.ssh
+          chmod 700 ~/.ssh
+          printf '%s\n' "$DEPLOY_KEY" > ~/.ssh/id_ed25519
+          chmod 600 ~/.ssh/id_ed25519
+          printf '%s\n' "$KNOWN_HOSTS" > ~/.ssh/known_hosts
+          chmod 600 ~/.ssh/known_hosts
+
+      - name: Inspect server state
+        if: ${{ inputs.mode == 'inspect' }}
+        run: |
+          ssh -i "$HOME/.ssh/id_ed25519" -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes "${SSH_USER}@${SSH_HOST}" bash -s <<'EOF'
+          set -euo pipefail
+          echo "=== SYSTEM ==="
+          hostname
+          grep -E '^(NAME|VERSION|PRETTY_NAME)=' /etc/os-release || true
+          df -h / /var/www 2>/dev/null || df -h
+          echo "=== WEB ROOT ==="
+          ls -la /var/www/charlesfolio
+          echo "=== EXISTING YUJIAN ==="
+          if [ -d /var/www/charlesfolio/yujian ]; then
+            ls -la /var/www/charlesfolio/yujian
+            echo "File count: $(find /var/www/charlesfolio/yujian -type f | wc -l)"
+            echo "Disk usage: $(du -sh /var/www/charlesfolio/yujian | awk '{print $1}')"
+            ls -la /var/www/charlesfolio/yujian/assets 2>/dev/null | head -n 40 || true
+            ls -la /var/www/charlesfolio/yujian/assets/yj 2>/dev/null | head -n 10 || true
+          else
+            echo "yujian dir does not exist"
+          fi
+          echo "=== SIBLING SUBDIRS ==="
+          for d in homi axon memoir; do
+            if [ -d "/var/www/charlesfolio/$d" ]; then
+              echo "$d: $(find "/var/www/charlesfolio/$d" -type f | wc -l) files, $(du -sh "/var/www/charlesfolio/$d" | awk '{print $1}')"
+            else
+              echo "$d: not present under /var/www/charlesfolio/"
+            fi
+          done
+          echo "=== NGINX STATUS ==="
+          systemctl is-active nginx || true
+          nginx -v 2>&1 || true
+          echo "=== NGINX CONF FILES ==="
+          ls -la /etc/nginx/conf.d/ /etc/nginx/sites-enabled/ 2>/dev/null || true
+          echo "=== NGINX RELEVANT DIRECTIVES ==="
+          nginx -T 2>/dev/null | grep -nE 'configuration file|server_name|listen |root |location |alias |try_files|add_header|Cache-Control|expires |return |rewrite |ssl_certificate ' || true
+          echo "=== NGINX MIME TYPES CHECK ==="
+          grep -E 'webp|woff2|svg|javascript|css|json' /etc/nginx/mime.types 2>/dev/null || true
+          echo "=== OPENCLAW / SERVICES ==="
+          systemctl list-units --type=service --all --no-pager 2>/dev/null | grep -iE 'openclaw|claw|nginx|node|pm2|docker' || true
+          echo "=== BACKUPS DIR ==="
+          ls -la /var/backups 2>/dev/null | head -n 20 || true
+          EOF
+
+      - name: Checkout latest Yujian repo
+        if: ${{ inputs.mode == 'deploy' }}
+        uses: actions/checkout@v4
+        with:
+          repository: pualweal-tech/-
+          ref: ${{ inputs.yujian_ref }}
+          path: yujian-src
+
+      - name: Prepare and verify staged release
+        if: ${{ inputs.mode == 'deploy' }}
+        run: |
+          set -euo pipefail
+          SRC="yujian-src/docs"
+          STAGE="yujian-stage"
+          rm -rf "$STAGE"
+          mkdir -p "$STAGE/assets"
+
+          test -f "$SRC/index.html"
+          test -d "$SRC/assets/yj"
+          YJ_COUNT=$(find "$SRC/assets/yj" -type f | wc -l)
+          echo "assets/yj file count: $YJ_COUNT"
+          test "$YJ_COUNT" -ge 42
+
+          JS_FILE=$(grep -oE 'assets/index-[A-Za-z0-9_-]+\.js' "$SRC/index.html" | head -n1)
+          CSS_FILE=$(grep -oE 'assets/index-[A-Za-z0-9_-]+\.css' "$SRC/index.html" | head -n1)
+          echo "Entry JS: $JS_FILE"
+          echo "Entry CSS: $CSS_FILE"
+          test -n "$JS_FILE" && test -f "$SRC/$JS_FILE"
+          test -n "$CSS_FILE" && test -f "$SRC/$CSS_FILE"
+
+          if grep -qE 'googleapis|gstatic|jsdelivr|unpkg|vercel|github\.io|githubusercontent|cdnjs' "$SRC/index.html" "$SRC/$JS_FILE" "$SRC/$CSS_FILE"; then
+            echo "ERROR: External CDN reference detected!"
+            exit 1
+          fi
+
+          if [ "$DEPLOY_SCOPE" = "active" ]; then
+            cp "$SRC/index.html" "$STAGE/index.html"
+            cp "$SRC/$JS_FILE" "$STAGE/$JS_FILE"
+            cp "$SRC/$CSS_FILE" "$STAGE/$CSS_FILE"
+            cp -a "$SRC/assets/yj" "$STAGE/assets/yj"
+          else
+            cp -a "$SRC/." "$STAGE/"
+          fi
+
+          test ! -d "$STAGE/docs"
+          test ! -d "$STAGE/dist"
+          test ! -d "$STAGE/yujian"
+
+          find "$STAGE" -type d -exec chmod 755 {} +
+          find "$STAGE" -type f -exec chmod 644 {} +
+
+          echo "Staged file count: $(find "$STAGE" -type f | wc -l)"
+          echo "Staged size: $(du -sh "$STAGE" | awk '{print $1}')"
+          echo "JS_FILE=$JS_FILE" >> "$GITHUB_ENV"
+          echo "CSS_FILE=$CSS_FILE" >> "$GITHUB_ENV"
+
+      - name: Backup old release, upload staged release, and swap safely
+        if: ${{ inputs.mode == 'deploy' }}
+        run: |
+          set -euo pipefail
+          TS=$(date -u +%Y%m%dT%H%M%SZ)
+          STAGE_REMOTE="/var/www/charlesfolio/.yujian-release-${GITHUB_RUN_ID}"
+          BACKUP_DIR="/var/backups/charlesfolio-yujian/${TS}"
+          SSH_OPTS="-i $HOME/.ssh/id_ed25519 -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes"
+
+          ssh $SSH_OPTS "${SSH_USER}@${SSH_HOST}" bash -s -- "$STAGE_REMOTE" "$BACKUP_DIR" <<'EOF'
+          set -euo pipefail
+          STAGE_REMOTE="$1"
+          BACKUP_DIR="$2"
+          mkdir -p "$BACKUP_DIR"
+          mkdir -p "$STAGE_REMOTE"
+          if [ -d /etc/nginx ]; then
+            tar -czf "$BACKUP_DIR/nginx-conf-backup.tar.gz" /etc/nginx/nginx.conf /etc/nginx/conf.d /etc/nginx/sites-enabled 2>/dev/null || true
+          fi
+          echo "Prepared backup dir: $BACKUP_DIR"
+          echo "Prepared staging dir: $STAGE_REMOTE"
+          EOF
+
+          rsync -avz --delay-updates -e "ssh $SSH_OPTS" yujian-stage/ "${SSH_USER}@${SSH_HOST}:${STAGE_REMOTE}/"
+
+          ssh $SSH_OPTS "${SSH_USER}@${SSH_HOST}" bash -s -- "$STAGE_REMOTE" "$BACKUP_DIR" "$JS_FILE" "$CSS_FILE" <<'EOF'
+          set -euo pipefail
+          STAGE_REMOTE="$1"
+          BACKUP_DIR="$2"
+          JS_FILE="$3"
+          CSS_FILE="$4"
+
+          test -f "$STAGE_REMOTE/index.html"
+          test -f "$STAGE_REMOTE/$JS_FILE"
+          test -f "$STAGE_REMOTE/$CSS_FILE"
+          test -d "$STAGE_REMOTE/assets/yj"
+          STAGE_COUNT=$(find "$STAGE_REMOTE" -type f | wc -l)
+          echo "Remote staged file count: $STAGE_COUNT"
+
+          if [ -d /var/www/charlesfolio/yujian ]; then
+            mv /var/www/charlesfolio/yujian "$BACKUP_DIR/yujian-old"
+            echo "Backed up old yujian to $BACKUP_DIR/yujian-old"
+          fi
+
+          if ! mv "$STAGE_REMOTE" /var/www/charlesfolio/yujian; then
+            echo "Swap failed; attempting rollback"
+            if [ -d "$BACKUP_DIR/yujian-old" ] && [ ! -d /var/www/charlesfolio/yujian ]; then
+              mv "$BACKUP_DIR/yujian-old" /var/www/charlesfolio/yujian
+            fi
+            exit 1
+          fi
+
+          echo "Swap complete!"
+          echo "Live yujian file count: $(find /var/www/charlesfolio/yujian -type f | wc -l)"
+          echo "Live yujian size: $(du -sh /var/www/charlesfolio/yujian | awk '{print $1}')"
+          ls -la /var/www/charlesfolio/yujian
+          echo "=== SIBLINGS CHECK ==="
+          for d in homi axon memoir; do
+            if [ -d "/var/www/charlesfolio/$d" ]; then
+              echo "$d: $(find "/var/www/charlesfolio/$d" -type f | wc -l) files"
+            fi
+          done
+          echo "ROLLBACK_CMD=mv /var/www/charlesfolio/yujian $BACKUP_DIR/yujian-failed && mv $BACKUP_DIR/yujian-old /var/www/charlesfolio/yujian"
+          EOF
+
+      - name: Verify live HTTPS endpoints from runner
+        if: ${{ inputs.mode == 'inspect' || inputs.mode == 'deploy' || inputs.mode == 'verify' }}
+        run: |
+          set -euo pipefail
+          check_url() {
+            local url="$1"
+            echo "--- $url ---"
+            curl -sS -o /tmp/body -D /tmp/hdr --max-time 20 -w "HTTP %{http_code} | %{content_type} | %{size_download} bytes\n" "$url" || true
+            grep -iE '^(HTTP/|content-type:|cache-control:|etag:|last-modified:|location:)' /tmp/hdr || true
+          }
+          check_url "https://charlesfolio.site/"
+          check_url "https://charlesfolio.site/yujian"
+          check_url "https://charlesfolio.site/yujian/"
+          check_url "https://charlesfolio.site/yujian/assets/yj/ref-0.webp"
+          check_url "https://charlesfolio.site/yujian/assets/yj/ref-15.webp"
+          check_url "https://charlesfolio.site/yujian/assets/yj/ref-16.webp"
+          check_url "https://charlesfolio.site/yujian/assets/yj/ref-17.webp"
+          check_url "https://charlesfolio.site/yujian/assets/yj/ref-18.webp"
+          check_url "https://charlesfolio.site/yujian/assets/yj/ref-20.webp"
+          check_url "https://charlesfolio.site/yujian/assets/yj/ink.woff2"
+          check_url "https://charlesfolio.site/yujian/assets/yj/sans.woff2"
+          check_url "https://charlesfolio.site/yujian/assets/yj/mark.svg"
+          check_url "https://charlesfolio.site/homi/"
+          check_url "https://charlesfolio.site/axon/"
+          check_url "https://charlesfolio.site/memoir/"
+
+          if [ "$MODE" = "deploy" ] && [ -n "${JS_FILE:-}" ]; then
+            check_url "https://charlesfolio.site/yujian/${JS_FILE}"
+            check_url "https://charlesfolio.site/yujian/${CSS_FILE}"
+          fi
