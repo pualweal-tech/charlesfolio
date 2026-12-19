@@ -161,21 +161,28 @@ jobs:
           set -euo pipefail
           TS=$(date -u +%Y%m%dT%H%M%SZ)
           STAGE_REMOTE="/var/www/charlesfolio/.yujian-release-${GITHUB_RUN_ID}"
-          BACKUP_DIR="/var/backups/charlesfolio-yujian/${TS}"
+          BACKUP_DIR=""
           SSH_OPTS="-i $HOME/.ssh/id_ed25519 -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes"
 
-          ssh $SSH_OPTS "${SSH_USER}@${SSH_HOST}" bash -s -- "$STAGE_REMOTE" "$BACKUP_DIR" <<'EOF'
+          BACKUP_DIR=$(ssh $SSH_OPTS "${SSH_USER}@${SSH_HOST}" bash -s -- "$STAGE_REMOTE" "$TS" <<'EOF'
           set -euo pipefail
           STAGE_REMOTE="$1"
-          BACKUP_DIR="$2"
-          mkdir -p "$BACKUP_DIR"
-          mkdir -p "$STAGE_REMOTE"
-          if [ -d /etc/nginx ]; then
-            tar -czf "$BACKUP_DIR/nginx-conf-backup.tar.gz" /etc/nginx/nginx.conf /etc/nginx/conf.d /etc/nginx/sites-enabled 2>/dev/null || true
+          TS="$2"
+          if mkdir -p "/var/backups/charlesfolio-yujian/${TS}" 2>/dev/null; then
+            BACKUP_DIR="/var/backups/charlesfolio-yujian/${TS}"
+          else
+            BACKUP_DIR="${HOME}/backups/charlesfolio-yujian/${TS}"
+            mkdir -p "$BACKUP_DIR"
           fi
+          mkdir -p "$STAGE_REMOTE"
+          if [ -r /etc/nginx/conf.d/charlesfolio.conf ]; then
+            cp -p /etc/nginx/conf.d/charlesfolio.conf "$BACKUP_DIR/charlesfolio.conf.bak" 2>/dev/null || true
+          fi
+          echo "$BACKUP_DIR"
+          EOF
+          )
           echo "Prepared backup dir: $BACKUP_DIR"
           echo "Prepared staging dir: $STAGE_REMOTE"
-          EOF
 
           rsync -avz --delay-updates -e "ssh $SSH_OPTS" yujian-stage/ "${SSH_USER}@${SSH_HOST}:${STAGE_REMOTE}/"
 
@@ -248,4 +255,18 @@ jobs:
           if [ "$MODE" = "deploy" ] && [ -n "${JS_FILE:-}" ]; then
             check_url "https://charlesfolio.site/yujian/${JS_FILE}"
             check_url "https://charlesfolio.site/yujian/${CSS_FILE}"
+            echo "=== FULL YJ ASSET CHECK ==="
+            BAD=0
+            TOTAL=0
+            for f in yujian-stage/assets/yj/*; do
+              name=$(basename "$f")
+              code=$(curl -sS -o /dev/null --max-time 20 -w "%{http_code}" "https://charlesfolio.site/yujian/assets/yj/${name}")
+              TOTAL=$((TOTAL + 1))
+              if [ "$code" != "200" ]; then
+                echo "FAIL $code: /yujian/assets/yj/${name}"
+                BAD=$((BAD + 1))
+              fi
+            done
+            echo "assets/yj HTTP 200 check: $((TOTAL - BAD))/$TOTAL passed (failed: $BAD)"
+            test "$BAD" -eq 0
           fi
